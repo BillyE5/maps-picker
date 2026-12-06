@@ -3,6 +3,7 @@
   window.__mapsPickerLoaded = true;
 
   const MAX_LEN = 300;
+  let barEnabled = true;
 
   // ---- 來源資訊：YouTube 會帶上目前影片秒數，之後可以跳回那一段 ----
   function getSource() {
@@ -28,11 +29,15 @@
   const shadow = host.attachShadow({ mode: "closed" });
   shadow.innerHTML = `
     <style>
-      .bar { display:flex; gap:2px; background:#fff; border-radius:18px; padding:3px;
+      .bar { position:relative; display:flex; gap:2px; background:#fff; border-radius:18px; padding:3px;
              box-shadow:0 2px 10px rgba(0,0,0,.25); font:13px/1 -apple-system,"PingFang TC","Noto Sans TC",sans-serif; }
       button { all:unset; cursor:pointer; padding:6px 10px; border-radius:15px; color:#1f1f1f; white-space:nowrap; }
       button[data-act="search"] img { width:16px; height:16px; display:block; }
       button:hover { background:#e8f0fe; color:#1a73e8; }
+      button.close { position:absolute; top:-7px; right:-7px; width:16px; height:16px; padding:0; border-radius:50%;
+                     background:#5f6368; color:#fff; font-size:11px; line-height:16px; text-align:center;
+                     box-shadow:0 1px 3px rgba(0,0,0,.3); }
+      button.close:hover { background:#d93025; color:#fff; }
       .toast { position:fixed; left:50%; bottom:40px; transform:translateX(-50%); background:#202124; color:#fff;
                padding:10px 16px; border-radius:8px; font:14px -apple-system,"PingFang TC",sans-serif;
                box-shadow:0 2px 10px rgba(0,0,0,.3); opacity:0; transition:opacity .2s; pointer-events:none; }
@@ -44,6 +49,7 @@
       <button data-act="save" title="存進清單，之後再處理">＋ 存</button>
       <button data-act="copy" title="複製文字">⧉ 複製</button>
       <button data-act="search" title="在 Google 搜尋">Google</button>
+      <button class="close" data-act="close" title="關閉 (Esc)">✕</button>
     </div>
     <div class="toast"></div>
   `;
@@ -104,6 +110,7 @@
   bar.addEventListener("mousedown", (e) => e.preventDefault()); // 保留反白
   bar.addEventListener("click", async (e) => {
     const act = e.target.closest("button")?.dataset.act;
+    if (act === "close") return hide();
     if (!act || !currentText) return;
     if (act === "open") {
       chrome.runtime.sendMessage({ type: "open", text: currentText });
@@ -125,7 +132,7 @@
     setTimeout(() => {
       const sel = window.getSelection();
       const text = getSelectedText();
-      if (!text || text.length > MAX_LEN || !sel.rangeCount) return hide();
+      if (!barEnabled || !text || text.length > MAX_LEN || !sel.rangeCount) return hide();
       const rect = sel.getRangeAt(0).getBoundingClientRect();
       if (!rect.width && !rect.height) return hide();
       currentText = text;
@@ -355,6 +362,31 @@
   }
   chrome.storage.local.get("saveList").then(({ saveList = false }) => applySaveSetting(saveList));
   chrome.storage.onChanged.addListener((c) => { if (c.saveList) applySaveSetting(c.saveList.newValue); });
+
+  // 反白按鈕的開關：工具列彈出視窗可「全部暫停」或「這個網站不顯示」
+  // （只影響反白後跳出的按鈕；快捷鍵、右鍵選單、框選辨識照常可用）
+  // iframe 裡看最上層頁面的網域，這樣整個分頁一起停用
+  const siteHost = (() => {
+    try {
+      const top = location.ancestorOrigins?.length ? location.ancestorOrigins[location.ancestorOrigins.length - 1] : location.origin;
+      return new URL(top).hostname;
+    } catch (_) { return location.hostname; }
+  })();
+  let paused = false, disabledSites = [];
+  function applyBarSetting() {
+    barEnabled = !paused && !disabledSites.includes(siteHost);
+    if (!barEnabled) hide();
+  }
+  chrome.storage.local.get(["paused", "disabledSites"]).then((s) => {
+    paused = !!s.paused;
+    disabledSites = s.disabledSites || [];
+    applyBarSetting();
+  });
+  chrome.storage.onChanged.addListener((c) => {
+    if (c.paused) paused = !!c.paused.newValue;
+    if (c.disabledSites) disabledSites = c.disabledSites.newValue || [];
+    if (c.paused || c.disabledSites) applyBarSetting();
+  });
 
   // ---- 背景頁面（快捷鍵、右鍵選單）呼叫 ----
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {

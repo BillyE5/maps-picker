@@ -125,4 +125,58 @@ chrome.storage.local.get("ocrDirection").then(({ ocrDirection = "auto" }) => {
 });
 for (const r of dirRadios) r.onchange = () => chrome.storage.local.set({ ocrDirection: r.value });
 
+// ---- 反白按鈕開關：全部暫停 / 指定網站不顯示 ----
+const pausedBox = document.getElementById("paused");
+const siteRow = document.getElementById("siteRow");
+const siteOffBox = document.getElementById("siteOff");
+const sitesEl = document.getElementById("sites");
+let currentHost = "";
+
+async function getDisabledSites() {
+  return (await chrome.storage.local.get("disabledSites")).disabledSites || [];
+}
+
+async function renderToggles() {
+  const { paused = false, disabledSites = [] } = await chrome.storage.local.get(["paused", "disabledSites"]);
+  pausedBox.checked = paused;
+  siteRow.hidden = !currentHost;
+  siteOffBox.checked = disabledSites.includes(currentHost);
+  siteOffBox.disabled = paused;
+  sitesEl.hidden = !disabledSites.length;
+  sitesEl.replaceChildren("已停用：");
+  for (const h of disabledSites) {
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    const x = document.createElement("button");
+    x.textContent = "×";
+    x.title = "重新啟用這個網站";
+    x.onclick = async () => {
+      await chrome.storage.local.set({ disabledSites: (await getDisabledSites()).filter((s) => s !== h) });
+      renderToggles();
+    };
+    chip.append(h, x);
+    sitesEl.append(chip);
+  }
+}
+
+pausedBox.onchange = async () => {
+  await chrome.storage.local.set({ paused: pausedBox.checked });
+  renderToggles();
+};
+
+siteOffBox.onchange = async () => {
+  const sites = (await getDisabledSites()).filter((s) => s !== currentHost);
+  if (siteOffBox.checked) sites.push(currentHost);
+  await chrome.storage.local.set({ disabledSites: sites });
+  renderToggles();
+};
+
+chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
+  try {
+    const u = new URL(tab?.url || "");
+    if (u.protocol === "http:" || u.protocol === "https:") currentHost = u.hostname;
+  } catch (_) {}
+  renderToggles();
+});
+
 render();

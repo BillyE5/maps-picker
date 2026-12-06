@@ -44,6 +44,11 @@ async function saveListEnabled() {
 }
 
 async function updateBadge(n) {
+  if ((await chrome.storage.local.get("paused")).paused) {
+    chrome.action.setBadgeText({ text: "OFF" });
+    chrome.action.setBadgeBackgroundColor({ color: "#80868b" });
+    return;
+  }
   if (!(await saveListEnabled())) n = 0;
   chrome.action.setBadgeText({ text: n ? String(n) : "" });
   chrome.action.setBadgeBackgroundColor({ color: "#1a73e8" });
@@ -72,8 +77,8 @@ chrome.runtime.onInstalled.addListener(() => {
 
 // 彈出視窗切換「＋ 存」待存清單時，同步右鍵選單和徽章數字
 chrome.storage.onChanged.addListener((c) => {
-  if (!c.saveList) return;
-  chrome.contextMenus.update("maps-save", { visible: !!c.saveList.newValue });
+  if (!c.saveList && !c.paused) return;
+  if (c.saveList) chrome.contextMenus.update("maps-save", { visible: !!c.saveList.newValue });
   chrome.storage.local.get("places").then(({ places = [] }) => updateBadge(places.length));
 });
 

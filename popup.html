@@ -33,6 +33,14 @@
     header .ocr:hover { background:var(--hover); }
     .langs { display:flex; gap:10px; align-items:center; padding:0 14px 8px; color:var(--muted); font-size:12px; flex-wrap:wrap; }
     .langs label { display:flex; gap:3px; align-items:center; cursor:pointer; color:var(--fg); }
+    .toggles { padding:10px 14px 6px; border-bottom:1px solid var(--line); display:flex; flex-direction:column; gap:6px; }
+    .toggles label { display:flex; gap:6px; align-items:center; cursor:pointer; }
+    .toggles .site { font-weight:600; word-break:break-all; }
+    .sites { display:flex; flex-wrap:wrap; gap:4px; align-items:center; color:var(--muted); font-size:12px; }
+    .sites .chip { display:inline-flex; gap:2px; align-items:center; padding:1px 4px 1px 8px; border:1px solid var(--line);
+                   border-radius:10px; color:var(--fg); }
+    .sites .chip button { all:unset; cursor:pointer; color:var(--muted); padding:0 3px; }
+    .sites .chip button:hover { color:#d93025; }
     .hint { padding:0 14px 12px; color:var(--muted); font-size:11px; }
   </style>
 </head>
@@ -41,6 +49,11 @@
     <h1 id="title">📍 Maps Picker <span class="count" id="count"></span></h1>
     <button class="ocr" id="ocr" title="框出畫面上的文字（⌥⇧X）">⛶ 框選畫面</button>
   </header>
+  <div class="toggles">
+    <label title="暫停所有網站的反白按鈕；快捷鍵、右鍵選單、框選辨識仍可使用"><input type="checkbox" id="paused">暫停反白按鈕（全部網站）</label>
+    <label id="siteRow" hidden><input type="checkbox" id="siteOff">在 <span class="site" id="siteName"></span> 不顯示</label>
+    <div class="sites" id="sites" hidden>已停用：</div>
+  </div>
   <ul id="list"></ul>
   <footer id="actions">
     <button class="primary" id="openAll" title="每個地點開一個分頁，逐一按「儲存」">全部開啟</button>
